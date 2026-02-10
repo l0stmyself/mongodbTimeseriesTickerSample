@@ -1,0 +1,89 @@
+# =============================================================================
+# MongoDB Time Series Benchmark Configuration
+# =============================================================================
+# Tune these parameters to match your Atlas cluster and EC2 instance capacity.
+# See README.md for guidance on choosing values.
+
+mongodb:
+  # MongoDB Atlas connection string (SRV format)
+  # Replace with your actual Atlas connection string
+  uri: "mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority"
+
+  # Database and collection names
+  database: "ticker_benchmark"
+  collection: "ticks"
+
+  # Time series collection configuration
+  timeseries:
+    time_field: "timestamp"
+    meta_field: "meta"
+    # Since each stock reports every 1 second, "seconds" granularity is optimal.
+    # This creates buckets spanning up to 1 hour per unique metaField value,
+    # holding up to 3600 documents per bucket.
+    granularity: "seconds"
+
+  # Optional: automatically expire data after N seconds (0 = no expiry)
+  # 86400 = 24 hours, useful to auto-clean benchmark data
+  expire_after_seconds: 86400
+
+  # Write concern: 1 = acknowledged by primary, "majority" = acknowledged by majority
+  write_concern: 1
+
+  # Connection pool size (should be >= num_workers)
+  max_pool_size: 64
+
+  # Enable network compression (zstd gives best ratio for BSON)
+  compressors: "zstd"
+
+benchmark:
+  # Total number of stock symbols to simulate
+  num_symbols: 80000
+
+  # Number of concurrent worker threads performing inserts
+  # Each worker gets num_symbols / num_workers stocks.
+  # Recommended: start with 16 and tune based on results.
+  num_workers: 16
+
+  # Maximum documents per insertMany() call per worker.
+  # If a worker has more docs than this, it splits into sub-batches.
+  # 5000 is a good default (~1.5 MB per batch at ~300 bytes/doc).
+  max_batch_size: 5000
+
+  # Total benchmark duration in seconds (excluding warmup)
+  duration_seconds: 300
+
+  # Warmup period: inserts during this phase are not included in metrics
+  warmup_seconds: 30
+
+  # Interval between ticks in seconds
+  tick_interval_seconds: 1
+
+  # Number of times to repeat the full benchmark (for statistical significance)
+  num_runs: 1
+
+  # Drop and recreate collection before each run
+  drop_before_run: true
+
+exchange:
+  # Exchange to simulate
+  name: "NSE"
+
+  # Market segment
+  segment: "EQ"
+
+  # Trading hours (IST, for reference only)
+  trading_start: "09:15"
+  trading_end: "15:30"
+
+output:
+  # Directory for results files
+  results_dir: "results"
+
+  # Save per-tick latency detail to CSV
+  save_detail_csv: true
+
+  # Save summary to JSON
+  save_summary_json: true
+
+  # Print live progress every N ticks
+  progress_interval: 10
