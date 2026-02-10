@@ -6,8 +6,9 @@
 
 mongodb:
   # MongoDB Atlas connection string (SRV format)
-  # Replace with your actual Atlas connection string
-  uri: "mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority"
+  # Set the MONGODB_URI environment variable (recommended) or override with --uri.
+  # To use a .env file, copy .env.example to .env and fill in your credentials.
+  uri: ${MONGODB_URI}
 
   # Database and collection names
   database: "ticker_benchmark"
@@ -27,7 +28,7 @@ mongodb:
   expire_after_seconds: 86400
 
   # Write concern: 1 = acknowledged by primary, "majority" = acknowledged by majority
-  write_concern: 1
+  write_concern: "majority"
 
   # Connection pool size (should be >= num_workers)
   max_pool_size: 64

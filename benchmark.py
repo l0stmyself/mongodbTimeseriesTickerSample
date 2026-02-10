@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """
 MongoDB Time Series Benchmark — Ticker Data Ingestion
 ======================================================
@@ -41,6 +42,7 @@ from datetime import datetime, timezone
 from threading import Barrier
 
 import yaml
+from dotenv import load_dotenv
 from pymongo import MongoClient, WriteConcern
 
 from src.collection_setup import print_collection_stats, setup_collection
@@ -127,7 +129,7 @@ def run_benchmark(config: dict) -> dict:
 
     # --- Set up collection ---
     print("\n[2/5] Setting up time series collection...")
-    wc = WriteConcern(w=mongo_cfg.get("write_concern", 1))
+    wc = WriteConcern(w=mongo_cfg.get("write_concern", "majority"))
     setup_collection(
         client=client,
         database=db_name,
@@ -319,6 +321,9 @@ Examples:
 
     args = parser.parse_args()
 
+    # Load environment variables from .env file (if present)
+    load_dotenv()
+
     # Load config
     if not os.path.exists(args.config):
         print(f"Config file not found: {args.config}")
@@ -327,8 +332,6 @@ Examples:
     config = load_config(args.config)
 
     # Apply CLI overrides
-    if args.uri:
-        config["mongodb"]["uri"] = args.uri
     if args.symbols:
         config["benchmark"]["num_symbols"] = args.symbols
     if args.workers:
@@ -342,10 +345,36 @@ Examples:
     if args.no_drop:
         config["benchmark"]["drop_before_run"] = False
 
-    # Validate
-    if "<username>" in config["mongodb"]["uri"]:
-        print("ERROR: Please update the MongoDB URI in config.yaml or use --uri")
-        sys.exit(1)
+    # Resolve MongoDB URI: --uri flag > MONGODB_URI env var > config.yaml value
+    if args.uri:
+        config["mongodb"]["uri"] = args.uri
+    else:
+        cfg_uri = str(config["mongodb"].get("uri", ""))
+        # If config value is an env-var reference like ${MONGODB_URI}, resolve it
+        if cfg_uri.startswith("${") and cfg_uri.endswith("}"):
+            env_key = cfg_uri[2:-1]
+            env_val = os.environ.get(env_key)
+            if env_val:
+                config["mongodb"]["uri"] = env_val
+            else:
+                print(
+                    f"ERROR: Environment variable {env_key} is not set.\n"
+                    f"  Set it in a .env file (see .env.example) or export it directly:\n"
+                    f"    export {env_key}=\"mongodb+srv://user:pass@cluster.mongodb.net/\"\n"
+                    f"  Or pass it via --uri on the command line."
+                )
+                sys.exit(1)
+        elif not cfg_uri or "<username>" in cfg_uri:
+            # Fall back to MONGODB_URI env var if config has a placeholder
+            env_val = os.environ.get("MONGODB_URI")
+            if env_val:
+                config["mongodb"]["uri"] = env_val
+            else:
+                print(
+                    "ERROR: No MongoDB URI configured.\n"
+                    "  Set MONGODB_URI in a .env file (see .env.example), or use --uri."
+                )
+                sys.exit(1)
 
     print("=" * 70)
     print("  MongoDB Time Series Benchmark — Ticker Data Ingestion")

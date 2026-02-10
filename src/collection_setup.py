@@ -1,3 +1,4 @@
+from __future__ import annotations
 """
 Creates and configures the MongoDB time series collection.
 
